@@ -15,6 +15,9 @@ services:
       SVR_PASSPHRASE: ${SVR_PASSPHRASE:?set SVR_PASSPHRASE in .env}
       SRT_LATENCY_MS: ${SRT_LATENCY_MS:-500}
       HDMI_PORT: ${HDMI_PORT:-0}
+      DEINTERLACE: ${DEINTERLACE:-1}
+      DEINT_METHOD: ${DEINT_METHOD:-greedyh}
+      DEINT_TFF: ${DEINT_TFF:-tff}
     devices:
       - /dev/dri:/dev/dri            # HDMI output (KMS)
       - /dev/video10:/dev/video10    # hardware H.264 decoder (bcm2835-codec)

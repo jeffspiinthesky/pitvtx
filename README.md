@@ -53,16 +53,22 @@ other, not both. If the sender goes away the client waits and reconnects every `
 | `HDMI_PORT` | `0` | `0` = HDMI-A-1 (the socket nearest the power connector), `1` = HDMI-A-2. Also selects the audio card (`vc4hdmi0`/`vc4hdmi1`) |
 | `HDMI_CONNECTOR_ID` | auto | DRM connector id, derived from `HDMI_PORT`; set only to override |
 | `AUDIO_DEVICE` | `hdmi:CARD=vc4hdmi<HDMI_PORT>,DEV=0` | ALSA output device |
-| `DEINTERLACE` | `0` | `1` = software deinterlace (CPU; experimental, see below) |
+| `DEINTERLACE` | `1` | Software deinterlace (see below). `0` to turn it off |
+| `DEINT_METHOD` | `greedyh` | GStreamer `deinterlace` method: `greedyh` (motion adaptive, keeps static detail sharp), `greedyl`, `tomsmocomp`, `linear` (cheapest, softer) |
+| `DEINT_TFF` | `tff` | Field order of the source: `tff`, `bff` or `auto`. `auto` cannot work on the Pi decoder, which labels frames progressive |
+| `DEINT_FIELDS` | `all` | `all` = one picture per field (1080i50 becomes 50 pictures/s), `top` = one per frame |
 | `RETRY_SECONDS` | `5` | Wait before reconnecting |
 | `SVR_CTRL_PORT` | none | Legacy control port, see below |
 
 ### Interlaced sources
 
-The Pi's decoder reports the picture as progressive. A 1080i source plays without visible combing on
-the setup this was developed on, but if you see combing or feathering on motion, either set the
-Pi's HDMI mode to 1080i50 (e.g. `video=HDMI-A-1:1920x1080M@50i` on the kernel command line) and let
-the display deinterlace, or set `DEINTERLACE=1` (software; costs CPU).
+The Pi's hardware decoder returns interlaced pictures with both fields woven into one frame, and
+labels them progressive. Shown as they are, motion has horizontal combing (confirmed with ffmpeg's
+`idet` filter: the decoded frames classify as TFF). The client therefore deinterlaces in software with
+GStreamer's `deinterlace` element, forced on and with the field order set explicitly. If your source
+is bottom-field-first (e.g. 525-line material) set `DEINT_TFF=bff`. The alternative is to set the
+Pi's HDMI mode to 1080i50 (`video=HDMI-A-1:1920x1080M@50i` on the kernel command line) and let the
+display deinterlace, with `DEINTERLACE=0`.
 
 ### Legacy control port
 
