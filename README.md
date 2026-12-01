@@ -60,15 +60,26 @@ other, not both. If the sender goes away the client waits and reconnects every `
 | `RETRY_SECONDS` | `5` | Wait before reconnecting |
 | `SVR_CTRL_PORT` | none | Legacy control port, see below |
 
-### Interlaced sources
+### Interlaced sources (known limitation)
 
-The Pi's hardware decoder returns interlaced pictures with both fields woven into one frame, and
+The Pi 4's hardware decoder returns interlaced pictures with both fields woven into one frame, and
 labels them progressive. Shown as they are, motion has horizontal combing (confirmed with ffmpeg's
-`idet` filter: the decoded frames classify as TFF). The client therefore deinterlaces in software with
-GStreamer's `deinterlace` element, forced on and with the field order set explicitly. If your source
-is bottom-field-first (e.g. 525-line material) set `DEINT_TFF=bff`. The alternative is to set the
-Pi's HDMI mode to 1080i50 (`video=HDMI-A-1:1920x1080M@50i` on the kernel command line) and let the
-display deinterlace, with `DEINTERLACE=0`.
+`idet` filter: decoded frames classify as TFF). There is currently **no good way to deinterlace on the
+Pi 4B**. Everything below was measured on a Pi 4B, Bookworm, kernel 6.12.119, with a live 1080i25 stream:
+
+| Approach | Result |
+|---|---|
+| GStreamer `deinterlace` (CPU), any method | 1-16 fps at 1080i (`greedyh` ~1.5 fps), frames dropped, captions wobble. The element has no fast ARM path. Left available as `DEINTERLACE=1` but **off by default**. |
+| V4L2 image_fx block (`v4l2video18convert`, `/dev/video18`) | Runs at full rate but does **not** deinterlace through GStreamer; output is identical to input. |
+| GPU `gldeinterlace` into `gldownload` then `kmssink` | Deinterlaces correctly but only ~5 fps (readback). |
+| GPU `gldeinterlace` into `glimagesink` | 25 fps, deinterlaced, but the picture on the TV is **garbled** (the GL surface is scanned out in the wrong layout on this stack). |
+| Interlaced HDMI output (`video=HDMI-A-1:1920x1080@50i`) so the display deinterlaces | The Pi 4 `vc4` HDMI driver logs a `WARNING` in `vc5_hdmi_set_timings` while setting the mode and the TV loses the signal (blank screen). Do not use. |
+
+`kmssink` also cannot choose an interlaced display mode by itself; it keeps the current mode.
+
+The practical fix is to **deinterlace at the sender** (or send progressive video), where CPU is plentiful,
+and leave the Pi as a pure hardware-decode player. If you must deinterlace on a Pi, a Pi 5 or a
+different approach (e.g. a small x86 box) is the realistic route.
 
 ### Legacy control port
 
