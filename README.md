@@ -1,1 +1,99 @@
 # pitvtx
+
+Send or receive a video + audio feed over [SRT](https://github.com/Haivision/srt) on a Raspberry Pi,
+using GStreamer and the Pi's hardware H.264 codec.
+
+* **client** (the main use): receive an SRT stream and play it on an HDMI port, hardware-decoded.
+* **server**: capture video + audio, hardware-encode, and publish it as an SRT listener.
+
+This replaces the original ffmpeg + OMXPlayer implementation, which no longer works on Raspberry Pi
+OS Bullseye or later (OpenMAX was removed). The image is now a plain Debian Bookworm base with
+GStreamer installed from packages: no source builds, and it is a fraction of the old size.
+
+```
+client:  srtsrc -> tsdemux -> h264parse -> v4l2h264dec -> kmssink          (HDMI video)
+                           -> aacparse -> avdec_aac    -> alsasink          (HDMI audio)
+server:  v4l2src -> v4l2h264enc -> h264parse -+-> mpegtsmux -> srtsink      (listener)
+         alsasrc -> avenc_aac   -> aacparse  -+
+```
+
+## Requirements (Raspberry Pi 4)
+
+* Raspberry Pi OS **Bookworm, 64-bit**, with Docker and the Compose plugin (`docker compose`).
+* The **KMS display driver enabled**: `/boot/firmware/config.txt` must contain
+  `dtoverlay=vc4-kms-v3d` (it is the stock default on a fresh Bookworm install, but a `config.txt`
+  carried over from an old Buster setup may lack it). Without it there is no `/dev/dri` and nothing
+  can be shown.
+* **No desktop running on the Pi**, i.e. Raspberry Pi OS Lite or a console boot. KMS output needs to
+  be the DRM master, which a desktop compositor holds. A login prompt on the screen is fine.
+* A Pi 4 (or earlier) for hardware H.264 decode. **A Pi 5 has no H.264 hardware decoder**; it would
+  decode in software.
+* Remove `hdmi_enable_4kp60=1` from `config.txt` unless you really drive a 4K60 display. With the KMS
+  driver on a Pi 4 it left the display pipeline hung (`vc4-drm ... flip_done timed out`, blank
+  screen) on the setup this was developed on.
+
+## Client
+
+```
+cp .env.example .env            # then set SVR_PASSPHRASE (10-79 characters)
+docker compose -f pitvtx.compose.client up -d --build
+docker logs -f pitvtx
+```
+
+The container restarts itself on failure and at boot (`restart: unless-stopped`; Docker starts at
+boot). `pitvtx.service` is an alternative if you would rather have systemd manage it. Use one or the
+other, not both. If the sender goes away the client waits and reconnects every `RETRY_SECONDS`.
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `SVR_HOST` | (required) | SRT sender host name or IP |
+| `SVR_VID_PORT` | `9006` | SRT port (UDP) |
+| `SVR_PASSPHRASE` | none | Must match the sender. 10-79 characters. Empty = unencrypted |
+| `SRT_LATENCY_MS` | `500` | SRT latency in **milliseconds**; raise it for long or lossy paths |
+| `HDMI_PORT` | `0` | `0` = HDMI-A-1 (the socket nearest the power connector), `1` = HDMI-A-2. Also selects the audio card (`vc4hdmi0`/`vc4hdmi1`) |
+| `HDMI_CONNECTOR_ID` | auto | DRM connector id, derived from `HDMI_PORT`; set only to override |
+| `AUDIO_DEVICE` | `hdmi:CARD=vc4hdmi<HDMI_PORT>,DEV=0` | ALSA output device |
+| `DEINTERLACE` | `0` | `1` = software deinterlace (CPU; experimental, see below) |
+| `RETRY_SECONDS` | `5` | Wait before reconnecting |
+| `SVR_CTRL_PORT` | none | Legacy control port, see below |
+
+### Interlaced sources
+
+The Pi's decoder reports the picture as progressive. A 1080i source plays without visible combing on
+the setup this was developed on, but if you see combing or feathering on motion, either set the
+Pi's HDMI mode to 1080i50 (e.g. `video=HDMI-A-1:1920x1080M@50i` on the kernel command line) and let
+the display deinterlace, or set `DEINTERLACE=1` (software; costs CPU).
+
+### Legacy control port
+
+The original design had the client ask the server, over a TCP control port, to start an SRT listener
+on a given port with a one-off random passphrase. This is still supported: set `SVR_CTRL_PORT` on both
+sides and leave `SVR_PASSPHRASE` empty. The client sends `PORT|PASSPHRASE` and then connects. Note the
+original used the option name `password`, which SRT ignores, so those streams were never encrypted;
+this version uses `passphrase`.
+
+## Server
+
+```
+cp .env.example .env            # set SVR_PASSPHRASE
+docker compose -f pitvtx.compose.server up -d --build
+```
+
+Settings: `SOURCE` (`v4l2` or `test` for a test pattern and tone), `VIDEO_DEVICE`, `AUDIO_DEVICE`,
+`VIDEO_WIDTH`/`VIDEO_HEIGHT`/`VIDEO_FPS`, `VIDEO_BITRATE`, `AUDIO_BITRATE`, `AV_OFFSET_MS` (delays
+the video against the audio; the old ffmpeg `-itsoffset 0.3`), `SRT_LATENCY_MS`.
+
+The server needs a capture device whose output the Pi can encode (the pipeline converts to I420 for
+the hardware encoder). The Pi 4 has a hardware H.264 *encoder*; the Pi 5 does not.
+
+## Troubleshooting
+
+* **Blank screen / `flip_done timed out` in `dmesg`**: see the requirements above (KMS overlay,
+  `hdmi_enable_4kp60`, no desktop).
+* **`modetest` or reading `/sys/class/drm/*/status` hangs**: the display driver is stuck; reboot.
+  The container does not use either (it reads only `connector_id` from sysfs).
+* **Stream plays but no sound**: check `HDMI_PORT` matches the socket in use, and `aplay -L`.
+* **Only one viewer**: an SRT listener accepts one caller at a time. If something else is already
+  connected the client keeps retrying.
+* **No `/dev/dri` inside the container**: it is passed in the compose file; check the host has it.
+* Run a one-off check of the pipeline on the host with the commands in `client.sh`.

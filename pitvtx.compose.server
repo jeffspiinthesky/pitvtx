@@ -1,17 +1,27 @@
-version: "3"
+# Server: capture video + audio, hardware-encode H.264 and publish it as an SRT listener.
+# NOT TESTED against real capture hardware; the encode/mux/SRT path was tested with SOURCE=test.
+#   docker compose -f pitvtx.compose.server up -d --build
 services:
   pitvtx:
-    image: jeffspiinthesky/pitvtx:1.0.0
-    container_name: "pitvtx"
-    ports: 
-      - 9000:9000/tcp
-      - 9001:9001/udp
+    build: .
+    image: pitvtx:2.0.0
+    container_name: pitvtx
+    init: true
+    restart: unless-stopped
+    ports:
+      - "9006:9006/udp"              # SRT
+      # - "9000:9000/tcp"            # legacy control port, only if SVR_CTRL_PORT is set
     environment:
-      - SVR_CTRL_PORT=9000
-      - AUDIO_DEVICE=hw:3,0
-      - VIDEO_DEVICE=video0
-      - RUN_MODE=server
+      RUN_MODE: server
+      SVR_VID_PORT: ${SVR_VID_PORT:-9006}
+      SVR_PASSPHRASE: ${SVR_PASSPHRASE:?set SVR_PASSPHRASE in .env}
+      SOURCE: ${SOURCE:-v4l2}
+      VIDEO_DEVICE: ${VIDEO_DEVICE:-video0}
+      AUDIO_DEVICE: ${AUDIO_DEVICE:-hw:3,0}
     devices:
-      - /dev/vchiq:/dev/vchiq
+      - /dev/video0:/dev/video0      # capture device (VIDEO_DEVICE)
+      - /dev/video11:/dev/video11    # hardware H.264 encoder (bcm2835-codec)
       - /dev/snd:/dev/snd
-      - /dev/video0:/dev/video0
+    group_add:
+      - "44"
+      - "29"
