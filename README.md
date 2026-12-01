@@ -49,7 +49,7 @@ other, not both. If the sender goes away the client waits and reconnects every `
 | `SVR_HOST` | (required) | SRT sender host name or IP |
 | `SVR_VID_PORT` | `9006` | SRT port (UDP) |
 | `SVR_PASSPHRASE` | none | Must match the sender. 10-79 characters. Empty = unencrypted |
-| `SRT_LATENCY_MS` | `500` | SRT latency in **milliseconds**; raise it for long or lossy paths |
+| `SRT_LATENCY_MS` | `1000` | SRT latency in **milliseconds**; raise it for long or lossy paths. The effective value is the larger of the two ends. Measured at 12 Mbit/s over a 155 ms round trip: 500 ms dropped 37 packets in 90 s, 1000 ms and 1500 ms dropped none |
 | `HDMI_PORT` | `0` | `0` = HDMI-A-1 (the socket nearest the power connector), `1` = HDMI-A-2. Also selects the audio card (`vc4hdmi0`/`vc4hdmi1`) |
 | `HDMI_CONNECTOR_ID` | auto | DRM connector id, derived from `HDMI_PORT`; set only to override |
 | `AUDIO_DEVICE` | `hdmi:CARD=vc4hdmi<HDMI_PORT>,DEV=0` | ALSA output device |

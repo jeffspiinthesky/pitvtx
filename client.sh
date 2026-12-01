@@ -24,7 +24,7 @@ HOST=${SVR_HOST:-}
 PORT=${SVR_VID_PORT:-9006}
 CTRL=${SVR_CTRL_PORT:-}                  # optional legacy control port (see README)
 PASSPHRASE=${SVR_PASSPHRASE:-}
-LATENCY=${SRT_LATENCY_MS:-500}           # SRT latency in milliseconds
+LATENCY=${SRT_LATENCY_MS:-1000}          # SRT latency in milliseconds (1000: 500 dropped packets at 12 Mbit/s over 155 ms RTT)
 HDMI_PORT=${HDMI_PORT:-0}                # 0 = HDMI-A-1 (nearest the power socket), 1 = HDMI-A-2
 CONNECTOR_ID=${HDMI_CONNECTOR_ID:-}      # normally left empty: derived from HDMI_PORT
 AUDIO_DEVICE=${AUDIO_DEVICE:-hdmi:CARD=vc4hdmi${HDMI_PORT},DEV=0}
