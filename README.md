@@ -57,7 +57,7 @@ other, not both. If the sender goes away the client waits and reconnects every `
 | `DEINT_METHOD` | `greedyh` | GStreamer `deinterlace` method: `greedyh` (motion adaptive, keeps static detail sharp), `greedyl`, `tomsmocomp`, `linear` (cheapest, softer) |
 | `DEINT_TFF` | `tff` | Field order of the source: `tff`, `bff` or `auto`. `auto` cannot work on the Pi decoder, which labels frames progressive |
 | `DEINT_FIELDS` | `all` | `all` = one picture per field (1080i50 becomes 50 pictures/s), `top` = one per frame |
-| `RETRY_SECONDS` | `5` | Wait before reconnecting |
+| `RETRY_SECONDS` | `2` | Wait before starting a new pipeline after the sender drops |
 | `SVR_CTRL_PORT` | none | Legacy control port, see below |
 
 ### Interlaced sources (known limitation)
@@ -104,6 +104,10 @@ The server needs a capture device whose output the Pi can encode (the pipeline c
 the hardware encoder). The Pi 4 has a hardware H.264 *encoder*; the Pi 5 does not.
 
 ## Troubleshooting
+
+* **Audio lags video after the sender restarts**: do not let `srtsrc` reconnect inside the running pipeline
+  (`auto-reconnect`, default true). The restarted stream's timestamps leave audio ~0.5 s late. The client sets
+  `auto-reconnect=false` so a drop ends the pipeline and a new one is started. A fresh pipeline is in sync.
 
 * **Blank screen / `flip_done timed out` in `dmesg`**: see the requirements above (KMS overlay,
   `hdmi_enable_4kp60`, no desktop).

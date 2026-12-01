@@ -32,7 +32,7 @@ DEINTERLACE=${DEINTERLACE:-0}            # 1 = software deinterlace. SLOW: ~1-16
 DEINT_METHOD=${DEINT_METHOD:-greedyh}    # greedyh (motion adaptive, sharp), greedyl, tomsmocomp, linear, ...
 DEINT_TFF=${DEINT_TFF:-tff}              # field order: tff, bff or auto (auto cannot detect it on this decoder)
 DEINT_FIELDS=${DEINT_FIELDS:-all}        # all = one picture per field (50/s from 1080i50), top = one per frame (25/s)
-RETRY=${RETRY_SECONDS:-5}
+RETRY=${RETRY_SECONDS:-2}
 
 if [ -z "$HOST" ]; then log "SVR_HOST is required"; exit 2; fi
 if [ -n "$PASSPHRASE" ] && { [ ${#PASSPHRASE} -lt 10 ] || [ ${#PASSPHRASE} -gt 79 ]; }; then
@@ -80,7 +80,10 @@ while true; do
 	uri="srt://${HOST}:${PORT}?latency=${LATENCY}"
 	[ -n "$pass" ] && uri+="&passphrase=$(urlencode "$pass")"
 
-	cmd=(gst-launch-1.0 -e srtsrc "uri=${uri}" '!' queue '!' tsdemux name=d
+	# auto-reconnect=false: if the sender drops, fail and let this loop start a brand-new pipeline. srtsrc's own
+	# reconnect keeps the old pipeline running, and the restarted stream's timestamps then leave audio about
+	# half a second behind video (measured). A fresh pipeline is always in sync.
+	cmd=(gst-launch-1.0 -e srtsrc "uri=${uri}" auto-reconnect=false '!' queue '!' tsdemux name=d
 		d. '!' queue '!' h264parse '!' v4l2h264dec '!' "${DEINT[@]}" "${SINK[@]}"
 		d. '!' queue '!' aacparse '!' avdec_aac '!' audioconvert '!' audioresample '!' alsasink "device=${AUDIO_DEVICE}")
 
