@@ -53,7 +53,7 @@ other, not both. If the sender goes away the client waits and reconnects every `
 | `HDMI_PORT` | `0` | `0` = HDMI-A-1 (the socket nearest the power connector), `1` = HDMI-A-2. Also selects the audio card (`vc4hdmi0`/`vc4hdmi1`) |
 | `HDMI_CONNECTOR_ID` | auto | DRM connector id, derived from `HDMI_PORT`; set only to override |
 | `AUDIO_DEVICE` | `hdmi:CARD=vc4hdmi<HDMI_PORT>,DEV=0` | ALSA output device |
-| `DEINTERLACE` | `1` | Software deinterlace (see below). `0` to turn it off |
+| `DEINTERLACE` | `0` | `1` = GStreamer software deinterlace. **Too slow for 1080i on a Pi 4** (measured 1-16 fps); see below |
 | `DEINT_METHOD` | `greedyh` | GStreamer `deinterlace` method: `greedyh` (motion adaptive, keeps static detail sharp), `greedyl`, `tomsmocomp`, `linear` (cheapest, softer) |
 | `DEINT_TFF` | `tff` | Field order of the source: `tff`, `bff` or `auto`. `auto` cannot work on the Pi decoder, which labels frames progressive |
 | `DEINT_FIELDS` | `all` | `all` = one picture per field (1080i50 becomes 50 pictures/s), `top` = one per frame |

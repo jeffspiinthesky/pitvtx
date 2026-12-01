@@ -15,7 +15,7 @@ services:
       SVR_PASSPHRASE: ${SVR_PASSPHRASE:?set SVR_PASSPHRASE in .env}
       SRT_LATENCY_MS: ${SRT_LATENCY_MS:-500}
       HDMI_PORT: ${HDMI_PORT:-0}
-      DEINTERLACE: ${DEINTERLACE:-1}
+      DEINTERLACE: ${DEINTERLACE:-0}
       DEINT_METHOD: ${DEINT_METHOD:-greedyh}
       DEINT_TFF: ${DEINT_TFF:-tff}
     devices:

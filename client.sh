@@ -28,7 +28,7 @@ LATENCY=${SRT_LATENCY_MS:-500}           # SRT latency in milliseconds
 HDMI_PORT=${HDMI_PORT:-0}                # 0 = HDMI-A-1 (nearest the power socket), 1 = HDMI-A-2
 CONNECTOR_ID=${HDMI_CONNECTOR_ID:-}      # normally left empty: derived from HDMI_PORT
 AUDIO_DEVICE=${AUDIO_DEVICE:-hdmi:CARD=vc4hdmi${HDMI_PORT},DEV=0}
-DEINTERLACE=${DEINTERLACE:-1}            # 1 = software deinterlace (the Pi decoder returns interlaced frames woven)
+DEINTERLACE=${DEINTERLACE:-0}            # 1 = software deinterlace. SLOW: ~1-16 fps at 1080i on a Pi 4 (see README)
 DEINT_METHOD=${DEINT_METHOD:-greedyh}    # greedyh (motion adaptive, sharp), greedyl, tomsmocomp, linear, ...
 DEINT_TFF=${DEINT_TFF:-tff}              # field order: tff, bff or auto (auto cannot detect it on this decoder)
 DEINT_FIELDS=${DEINT_FIELDS:-all}        # all = one picture per field (50/s from 1080i50), top = one per frame (25/s)
