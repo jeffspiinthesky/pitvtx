@@ -32,9 +32,20 @@ DEINTERLACE=${DEINTERLACE:-0}            # 1 = software deinterlace. SLOW: ~1-16
 DEINT_METHOD=${DEINT_METHOD:-greedyh}    # greedyh (motion adaptive, sharp), greedyl, tomsmocomp, linear, ...
 DEINT_TFF=${DEINT_TFF:-tff}              # field order: tff, bff or auto (auto cannot detect it on this decoder)
 DEINT_FIELDS=${DEINT_FIELDS:-all}        # all = one picture per field (50/s from 1080i50), top = one per frame (25/s)
+# Retry timing. While the sender is down the client keeps trying, doubling the wait after each failed
+# attempt (RETRY_SECONDS, then x2, x2 ... up to RETRY_MAX_SECONDS) so an outage of hours or days writes a few
+# log lines a minute instead of hundreds. A pipeline that ran for RETRY_RESET_AFTER_SECONDS or more counts as
+# a working connection and the wait goes back to RETRY_SECONDS.
 RETRY=${RETRY_SECONDS:-2}
+RETRY_MAX=${RETRY_MAX_SECONDS:-30}
+RETRY_RESET=${RETRY_RESET_AFTER_SECONDS:-30}
 
 if [ -z "$HOST" ]; then log "SVR_HOST is required"; exit 2; fi
+for v in RETRY_SECONDS RETRY_MAX_SECONDS RETRY_RESET_AFTER_SECONDS; do
+	case ${!v:-0} in *[!0-9]*) log "${v} must be a whole number of seconds (got '${!v}')"; exit 2 ;; esac
+done
+[ "$RETRY" -ge 1 ] || RETRY=1
+[ "$RETRY_MAX" -ge "$RETRY" ] || RETRY_MAX=$RETRY
 if [ -n "$PASSPHRASE" ] && { [ ${#PASSPHRASE} -lt 10 ] || [ ${#PASSPHRASE} -gt 79 ]; }; then
 	log "SVR_PASSPHRASE must be 10..79 characters (an SRT requirement)"; exit 2
 fi
@@ -61,6 +72,15 @@ stop() {
 }
 trap stop TERM INT
 
+# Wait before the next attempt, then lengthen the wait for the attempt after that.
+delay=$RETRY
+retry_wait() {
+	log "$1; retrying in ${delay}s"
+	sleep "$delay" & child=$!; wait $child; child=0
+	delay=$((delay * 2))
+	[ "$delay" -le "$RETRY_MAX" ] || delay=$RETRY_MAX
+}
+
 log "receiving srt://${HOST}:${PORT} (latency ${LATENCY} ms) -> HDMI port ${HDMI_PORT}, connector ${CONNECTOR_ID:-auto}, audio ${AUDIO_DEVICE}"
 
 while true; do
@@ -70,8 +90,7 @@ while true; do
 		# PORT protected by a one-off random passphrase.
 		pass=$(head -c 24 /dev/urandom | md5sum | cut -c1-16)
 		if ! echo "${PORT}|${pass}" | nc -q 1 -w 5 "$HOST" "$CTRL" >/dev/null 2>&1; then
-			log "control connection to ${HOST}:${CTRL} failed; retrying in ${RETRY}s"
-			sleep "$RETRY" & child=$!; wait $child; child=0
+			retry_wait "control connection to ${HOST}:${CTRL} failed"
 			continue
 		fi
 		sleep 1
@@ -88,11 +107,13 @@ while true; do
 		d. '!' queue '!' aacparse '!' avdec_aac '!' audioconvert '!' audioresample '!' alsasink "device=${AUDIO_DEVICE}")
 
 	log "starting pipeline"
+	started=$SECONDS
 	"${cmd[@]}" &
 	child=$!
 	wait $child
 	rc=$?
 	child=0
-	log "pipeline exited (rc=${rc}); retrying in ${RETRY}s"
-	sleep "$RETRY" & child=$!; wait $child; child=0
+	ran=$((SECONDS - started))
+	[ "$ran" -lt "$RETRY_RESET" ] || delay=$RETRY    # it was really connected: start the backoff again
+	retry_wait "pipeline exited after ${ran}s (rc=${rc})"
 done

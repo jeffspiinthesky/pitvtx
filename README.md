@@ -42,7 +42,7 @@ docker logs -f pitvtx
 
 The container restarts itself on failure and at boot (`restart: unless-stopped`; Docker starts at
 boot). `pitvtx.service` is an alternative if you would rather have systemd manage it. Use one or the
-other, not both. If the sender goes away the client waits and reconnects every `RETRY_SECONDS`.
+other, not both. If the sender goes away the client keeps retrying, waiting `RETRY_SECONDS` and doubling the wait after each failed attempt up to `RETRY_MAX_SECONDS`. The container log is capped at 3 x 10 MB in the compose file (`logging:`), so a long outage cannot fill the SD card.
 
 | Variable | Default | Meaning |
 |---|---|---|
@@ -57,7 +57,9 @@ other, not both. If the sender goes away the client waits and reconnects every `
 | `DEINT_METHOD` | `greedyh` | GStreamer `deinterlace` method: `greedyh` (motion adaptive, keeps static detail sharp), `greedyl`, `tomsmocomp`, `linear` (cheapest, softer) |
 | `DEINT_TFF` | `tff` | Field order of the source: `tff`, `bff` or `auto`. `auto` cannot work on the Pi decoder, which labels frames progressive |
 | `DEINT_FIELDS` | `all` | `all` = one picture per field (1080i50 becomes 50 pictures/s), `top` = one per frame |
-| `RETRY_SECONDS` | `2` | Wait before starting a new pipeline after the sender drops |
+| `RETRY_SECONDS` | `2` | Wait before the first retry after the sender drops or a connection attempt fails |
+| `RETRY_MAX_SECONDS` | `30` | Ceiling for the retry wait, which doubles after each consecutive failure (2, 4, 8, 16, 30, 30 ...). Reconnecting after a long outage can take up to this long |
+| `RETRY_RESET_AFTER_SECONDS` | `30` | A pipeline that ran at least this long counts as connected and resets the wait to `RETRY_SECONDS` |
 | `SVR_CTRL_PORT` | none | Legacy control port, see below |
 
 ### Interlaced sources (known limitation)

@@ -8,6 +8,11 @@ services:
     container_name: pitvtx
     init: true
     restart: unless-stopped
+    logging:                         # cap the container log: without this it grows forever while the sender is down
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
     environment:
       RUN_MODE: client
       SVR_HOST: ${SVR_HOST:-jksmith.ddns.net}
@@ -18,6 +23,8 @@ services:
       DEINTERLACE: ${DEINTERLACE:-0}
       DEINT_METHOD: ${DEINT_METHOD:-greedyh}
       DEINT_TFF: ${DEINT_TFF:-tff}
+      RETRY_SECONDS: ${RETRY_SECONDS:-2}
+      RETRY_MAX_SECONDS: ${RETRY_MAX_SECONDS:-30}
     devices:
       - /dev/dri:/dev/dri            # HDMI output (KMS)
       - /dev/video10:/dev/video10    # hardware H.264 decoder (bcm2835-codec)
