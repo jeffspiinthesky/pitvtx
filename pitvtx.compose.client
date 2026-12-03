@@ -1,13 +1,30 @@
-version: "3"
+# Client: receive an SRT stream and play it on the Pi's HDMI output with hardware H.264 decode.
+# Put SVR_PASSPHRASE in a .env file next to this file (see .env.example).
+#   docker compose -f pitvtx.compose.client up -d --build
 services:
   pitvtx:
-    image: jeffspiinthesky/pitvtx:1.0.0
-    container_name: "pitvtx"
+    build: .
+    image: pitvtx:2.0.0
+    container_name: pitvtx
+    init: true
+    restart: unless-stopped
     environment:
-      - SVR_HOST=jpits-498b2.ddns.net
-      - SVR_CTRL_PORT=9000
-      - SVR_VID_PORT=9001
-      - RUN_MODE=client
+      RUN_MODE: client
+      SVR_HOST: ${SVR_HOST:-jksmith.ddns.net}
+      SVR_VID_PORT: ${SVR_VID_PORT:-9006}
+      SVR_PASSPHRASE: ${SVR_PASSPHRASE:?set SVR_PASSPHRASE in .env}
+      SRT_LATENCY_MS: ${SRT_LATENCY_MS:-1000}
+      HDMI_PORT: ${HDMI_PORT:-0}
+      DEINTERLACE: ${DEINTERLACE:-0}
+      DEINT_METHOD: ${DEINT_METHOD:-greedyh}
+      DEINT_TFF: ${DEINT_TFF:-tff}
     devices:
-      - /dev/vchiq:/dev/vchiq
-      - /dev/snd:/dev/snd
+      - /dev/dri:/dev/dri            # HDMI output (KMS)
+      - /dev/video10:/dev/video10    # hardware H.264 decoder (bcm2835-codec)
+      - /dev/video11:/dev/video11
+      - /dev/video12:/dev/video12
+      - /dev/snd:/dev/snd            # HDMI audio
+    group_add:                       # numeric ids of the host's video, audio and render groups
+      - "44"
+      - "29"
+      - "105"

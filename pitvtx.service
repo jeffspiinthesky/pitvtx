@@ -1,12 +1,15 @@
 [Unit]
-Description=PI TV Transmitter
+Description=Pi TV (pitvtx) SRT client
 Requires=docker.service
-After=docker.service
+After=docker.service network-online.target
+Wants=network-online.target
 
 [Service]
+WorkingDirectory=/home/pi/src/pitvtx
+ExecStart=/usr/bin/docker compose -f pitvtx.compose.client up --remove-orphans
+ExecStop=/usr/bin/docker compose -f pitvtx.compose.client down
 Restart=always
-ExecStart=/usr/bin/docker-compose -f /usr/local/bin/pitvtx.compose up
-ExecStop=/usr/bin/docker-compose -f /usr/local/bin/pitvtx.compose down
+RestartSec=5
 
 [Install]
-WantedBy=default.target
+WantedBy=multi-user.target
